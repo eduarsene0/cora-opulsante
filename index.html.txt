@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Coração Pulsante — Fundo sem sobreposição</title>
+<style>
+  :root{
+    --bg: #111;
+    --heart-size: 100px;
+  }
+  html,body{height:100%;margin:0}
+  body{
+    background: var(--bg);
+    font-family: Arial, sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+    position:relative;
+    transition: background-color .45s;
+  }
+
+  /* container que segura os slots (cada slot segura 1 frase) */
+  #background-texts{
+    position:absolute;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    overflow:hidden;
+    display:block;
+  }
+
+  /* cada slot ocupa uma célula da grade; overflow hidden evita que texto "vaze" e sobreponha */
+  .bg-slot{
+    position:absolute;
+    box-sizing:border-box;
+    padding:8px;
+    overflow:hidden; /* essencial para impedir corte/overflow para fora do slot */
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+  }
+
+  /* o texto em si: centralizado, com quebra de linha possível e tamanho controlado */
+  .bg-phrase{
+    display:block;
+    text-align:center;
+    font-family: "Georgia", "Times New Roman", serif;
+    color:#fff;
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
+    user-select:none;
+    line-height:1.1;
+    max-width:100%;
+    word-break:break-word; /* permite quebra dentro do slot, evitando overflow */
+    white-space:normal;    /* permite quebra de linha */
+    opacity:0.10;
+    transform-origin:center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bg-phrase { transition: none !important; opacity: 0.08 !important; }
+  }
+
+  /* coração e mensagem (mantidos) */
+  .heart{
+    width:var(--heart-size);
+    height:var(--heart-size);
+    background:red;
+    transform:rotate(-45deg);
+    position:relative;
+    z-index:2;
+    cursor:pointer;
+    box-shadow:0 0 25px rgba(255,0,0,0.6);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    animation: pulse 1s infinite;
+  }
+  .heart:before,.heart:after{
+    content:"";
+    position:absolute;
+    width:var(--heart-size);
+    height:var(--heart-size);
+    border-radius:50%;
+    background:red;
+  }
+  .heart:before{ top:-50px; left:0 }
+  .heart:after { left:50px; top:0 }
+
+  @keyframes pulse {
+    0%,100% { transform: scale(1) rotate(-45deg) }
+    50% { transform: scale(1.1) rotate(-45deg) }
+  }
+
+  .message{
+    position:absolute;
+    z-index:3;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    color:#fff;
+    font-size:22px;
+    text-align:center;
+    opacity:0;
+    transition:opacity .6s;
+    pointer-events:none;
+    max-width:80%;
+    line-height:1.4;
+  }
+  .show{ opacity:1 }
+
+  /* responsivo */
+  @media (max-width:480px){
+    :root{ --heart-size:86px; }
+    .bg-phrase{ font-size:12px }
+  }
+</style>
+</head>
+<body>
+  <div id="background-texts" aria-hidden="true"></div>
+
+  <div class="heart" id="heart" role="button" aria-label="Coração pulsante" tabindex="0"></div>
+  <div class="message" id="message"></div>
+
+<script>
+/* ---------------------------
+   Configurações
+   --------------------------- */
+const PHRASE_COUNT = 12; // número de frases visíveis (mude aqui)
+const PHRASES = [
+  "o tempo cura ou apenas esconde?",
+  "um instante pode conter uma vida?",
+  "o que é permanecer quando tudo muda?",
+  "o passado existe além da memória?",
+  "tempo é medida ou sensação?",
+  "ser constante é estar morto?",
+  "a mudança tem um estado favorito?",
+  "o presente é só um ponto de vista?",
+  "tempo volta? e se voltasse, seríamos outros?",
+  "o estado do agora depende de quem observa?",
+  "quando o agora termina?",
+  "quantos eus cabem em um segundo?",
+  "a espera também é um movimento?",
+  "a calma é ausência de tempo?",
+  "viver é desacelerar a morte?",
+  "o que o relógio não mede?",
+  "o silêncio também envelhece?",
+  "tempo é o que sentimos ou o que perdemos?",
+  "há presente sem lembrança?",
+  "será que o tempo nos move ou nos prende?",
+  "um segundo pode ser infinito?"
+];
+
+/* ---------------------------
+   Mensagens do clique (mantido)
+   --------------------------- */
+const messages = [
+  "to atualizando aos poucos ksksks",
+  "no grande panorama do universo nós somos partículas que um dia serão esquecidas",
+  "ja ouviu aquele ditado que diz: em terra de canibal grávida é kinder ovo? ksksksks",
+  "to mais filosofal que o filme do Harry Potter",
+  "acho q coloquei frase dms",
+  "ja ta podendo pedir aumento pro chefe?",
+  "oq é oq é, entra na água mas n se molha...",
+  "teu sorriso é igual um cpf, único LITERALMENTE ksks",
+  "eu quero dormir.",
+  "oi vc q ta lendo, oi vc q lendo a leitura. Eu quebei a quinta parede agr?",
+  "só pra testar se vc ta vendo msm, MANDA UM EMOJI NO INSTAGRAM"
+];
+let lastIndex = -1;
+let hideTimeout = null;
+const messageElement = document.getElementById('message');
+const body = document.body;
+const originalBodyBg = getComputedStyle(body).backgroundColor || '#111';
+
+function clickHeart(){
+  if(hideTimeout) clearTimeout(hideTimeout);
+  let rand;
+  do { rand = Math.floor(Math.random()*messages.length); } while(rand===lastIndex && messages.length>1);
+  lastIndex = rand;
+  messageElement.innerText = messages[rand];
+  messageElement.classList.remove('show');
+  void messageElement.offsetWidth;
+  messageElement.classList.add('show');
+  body.style.backgroundColor = 'red';
+  hideTimeout = setTimeout(()=> {
+    messageElement.classList.remove('show');
+    body.style.backgroundColor = originalBodyBg;
+  }, 5000);
+}
+const heart = document.getElementById('heart');
+heart.addEventListener('click', clickHeart);
+heart.addEventListener('keydown', (e)=> { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); clickHeart(); } });
+
+/* ---------------------------
+   Cria grade de slots (sem sobreposição)
+   - cada slot é uma célula que contém 1 frase
+   - texto quebra dentro do slot; slot usa overflow:hidden para impedir vazamento
+   --------------------------- */
+const bgContainer = document.getElementById('background-texts');
+
+function computeCols(){
+  const w = window.innerWidth;
+  if(w < 480) return 2;
+  if(w < 900) return 3;
+  return 4;
+}
+
+function buildSlots(){
+  bgContainer.innerHTML = '';
+  const cols = computeCols();
+  const rows = Math.ceil(PHRASE_COUNT / cols);
+  const slotWidth = 100 / cols;
+  const slotHeight = 100 / rows;
+
+  // embaralhar frases e selecionar as necessárias
+  const shuffled = PHRASES.slice().sort(()=> Math.random() - 0.5);
+  const selected = shuffled.slice(0, PHRASE_COUNT);
+
+  let idx = 0;
+  for(let r=0; r<rows; r++){
+    for(let c=0; c<cols; c++){
+      if(idx >= selected.length) break;
+      const slot = document.createElement('div');
+      slot.className = 'bg-slot';
+      // posicionamento do slot
+      slot.style.left = (c * slotWidth) + '%';
+      slot.style.top  = (r * slotHeight) + '%';
+      slot.style.width = slotWidth + '%';
+      slot.style.height = slotHeight + '%';
+
+      // criar o texto (permitir quebra dentro do slot)
+      const textEl = document.createElement('div');
+      textEl.className = 'bg-phrase';
+      textEl.textContent = selected[idx];
+
+      // pequenas variações estéticas que não fazem transbordar:
+      const fontSize = (12 + Math.random()*4).toFixed(1) + 'px';
+      const rot = (Math.random()*8 - 4).toFixed(2) + 'deg';
+      const opacity = (0.06 + Math.random()*0.10).toFixed(2);
+      textEl.style.fontSize = fontSize;
+      textEl.style.transform = `rotate(${rot})`;
+      textEl.style.opacity = opacity;
+
+      // adicionar animação leve apenas internamente ao slot (movimentos que não escapam)
+      if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const duration = (8 + Math.random()*10).toFixed(2) + 's';
+        const delay = (Math.random()*5).toFixed(2) + 's';
+        // animação usa translate levemente (percentual do próprio slot), não vai sair do slot
+        textEl.style.setProperty('--jx', (Math.random()*10 - 5) + '%');
+        textEl.style.setProperty('--jy', (Math.random()*6 - 3) + '%');
+        textEl.style.animation = `slot-float ${duration} ${delay} infinite ease-in-out`;
+      }
+      slot.appendChild(textEl);
+      bgContainer.appendChild(slot);
+      idx++;
+    }
+  }
+}
+
+/* animação que move o texto apenas dentro do slot (uso translate em % para não vazar) */
+const styleSheet = document.createElement('style');
+styleSheet.innerHTML = `
+@keyframes slot-float {
+  0% { transform: translate(-50%, -50%) translate(var(--jx,0%), var(--jy,0%)) rotate(var(--r,0deg)); opacity: .08; }
+  50% { transform: translate(-50%, -50%) translate(calc(var(--jx,0%) * 0.6), calc(var(--jy,0%) * 0.6)) rotate(calc(var(--r,0deg) * -1)); opacity: .11; }
+  100% { transform: translate(-50%, -50%) translate(var(--jx,0%), var(--jy,0%)) rotate(var(--r,0deg)); opacity: .08; }
+}
+`;
+document.head.appendChild(styleSheet);
+
+// inicializa e recria no resize (debounce)
+buildSlots();
+let rt = null;
+window.addEventListener('resize', ()=> {
+  clearTimeout(rt);
+  rt = setTimeout(()=> buildSlots(), 220);
+});
+</script>
+</body>
+</html>
